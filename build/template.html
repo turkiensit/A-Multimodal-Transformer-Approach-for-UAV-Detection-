@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multimodal Transformer pour la détection de drones — Larrat &amp; Sales (arXiv:2511.15312)</title>
+<link rel="stylesheet" href="vendor/reveal/reveal.css">
+<link rel="stylesheet" href="vendor/reveal/reset.css">
+<link rel="stylesheet" href="css/style.css">
+<style id="extra">
+  /* compléments : matrice de confusion, grilles, en-têtes de tableaux */
+  #confusion-grid { display: grid; grid-template-columns: 1.7fr repeat(5, 1fr); gap: 4px; width: 720px; margin: 0 auto; }
+  #confusion-grid > div { display: flex; align-items: center; justify-content: center; min-height: 58px; border-radius: 6px; font-size: 22px; font-weight: 700; text-align: center; }
+  #confusion-grid .head { background: #dfeaf6; color: #0e2a47; font-size: 15px; font-weight: 700; }
+  #confusion-grid .corner { background: transparent; color: #6b7885; font-size: 12px; font-weight: 400; }
+  #confusion-grid .zero { background: #f4f6f9; color: #9aa7b4; font-weight: 400; }
+  #confusion-grid .err { background: #f3d9cc; color: #a2451c; border: 2px solid #a2451c; }
+  #confusion-grid .conf-cell { opacity: 0; transform: scale(.85); transition: opacity .5s ease, transform .5s ease; }
+  #confusion-grid .conf-cell.shown { opacity: 1; transform: scale(1); }
+  #confusion-grid .diag { color: #0e2a47; }
+  .reveal table.sci { border-collapse: collapse; width: 100%; font-size: .5em; background: #fdfcf9; }
+  .reveal table.sci th, .reveal table.sci td { border-bottom: 1px solid rgba(14,42,71,.14); padding: 5px 9px; text-align: left; }
+  .reveal table.sci th { background: #0e2a47; color: #f4f8fc; font-weight: 600; }
+  .reveal table.sci td.num, .reveal table.sci th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .reveal table.sci tr.hl-row td { background: #f3e9cf; font-weight: 700; }
+  .reveal table.sci caption { caption-side: top; text-align: left; font-size: 1.05em; font-weight: 700; color: #0e2a47; padding-bottom: 4px; }
+  .fig-row { display: flex; gap: 18px; align-items: flex-start; justify-content: center; }
+  .fig-row figure { margin: 0; text-align: center; }
+  .fig-row img { max-height: 46vh; background: #fff; border-radius: 6px; padding: 4px; box-shadow: var(--shadow); }
+  .fig-row .figcaption { font-size: .42em; }
+  .fig-tile { margin: 0; background: #fff; border-radius: 8px; padding: 6px; box-shadow: var(--shadow); text-align: center; }
+  .fig-tile img { max-height: 25vh; max-width: 100%; }
+  .fig-tile figcaption { font-size: .42em; color: #3c4a58; margin-top: 2px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
+  .eq-big { font-size: 1.05em; }
+  .eq-line { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .eq-line .eq-num { font-family: var(--serif); color: #6b7885; font-size: .6em; }
+  .chart-box { position: relative; width: 100%; height: 100%; min-height: 0; }
+  .chart-ttl { font-size: .5em; color: #3c4a58; margin-bottom: 4px; }
+  .big-num { font-size: 1.9em; font-weight: 800; color: #0e2a47; font-variant-numeric: tabular-nums; line-height: 1; }
+  .stat-block { text-align: center; background: #fdfcf9; border-radius: 10px; padding: 14px 10px; box-shadow: var(--shadow); border-top: 4px solid #1b4d7c; }
+  .stat-block .lbl { font-size: .48em; color: #3c4a58; margin-top: 6px; }
+  .stat-block.gold { border-top-color: #b8860b; }
+  .navy .stat-block { background: rgba(255,255,255,.07); box-shadow: none; }
+  .navy .stat-block .big-num { color: #ffe9b3; }
+  .navy .stat-block .lbl { color: #cfe0f2; }
+  .sec-tag { display: inline-block; font-size: .46em; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #3a7ec2; margin-bottom: 4px; }
+  .frame.navy .sec-tag { color: #6ba3d8; }
+  .agenda-list { columns: 2; column-gap: 40px; font-size: .62em; }
+  .agenda-list a { color: inherit; text-decoration: none; border-bottom: 1px dotted rgba(14,42,71,.4); }
+  .agenda-list li { break-inside: avoid; margin-bottom: .5em; }
+  .ref-list { font-size: .5em; line-height: 1.32; }
+  .ref-list li { margin-bottom: .55em; list-style: none; padding-left: 0; }
+  .ref-list .rid { display: inline-block; min-width: 2.1em; color: #b8860b; font-weight: 700; }
+  .ref-list .doi { color: #1b4d7c; font-family: var(--mono); font-size: .92em; }
+  .ref-list .cited { color: #6b7885; font-size: .86em; }
+  .trace-table td, .trace-table th { font-size: .9em; }
+  .counter-wrap .big-num { font-size: 1.7em; }
+  .pill-ok { color: #1e7d4f; font-weight: 700; }
+  .pill-check { color: #a2451c; font-weight: 700; }
+  .reveal .slides section .frame { overflow: hidden; }
+</style>
+</head>
+<body data-level="1">
+
+<!-- ================= BARRE DE PROGRESSION & COMMANDES ================= -->
+<div id="progress-bar"></div>
+<div id="toast" style="position:fixed;left:50%;top:18px;transform:translate(-50%,-20px);background:rgba(11,31,58,.94);color:#fff;padding:10px 18px;border-radius:999px;font:600 15px 'Segoe UI',Arial,sans-serif;opacity:0;pointer-events:none;transition:all .35s ease;z-index:90;"></div>
+
+<nav id="deck-toolbar" aria-label="Commandes de présentation"
+     style="padding:6px 8px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-family:'Segoe UI',Arial,sans-serif;">
+  <button id="btn-prev" title="Précédente (←)" class="tb">◀</button>
+  <button id="btn-play" title="Lecture automatique / pause (P)" class="tb">▶</button>
+  <button id="btn-replay" title="Recommencer l'animation (R)" class="tb">↻</button>
+  <button id="btn-next" title="Suivante (→)" class="tb">▶▶</button>
+  <button id="btn-toc" title="Sommaire interactif (T)" class="tb">☰</button>
+  <button id="btn-level" title="Niveau de lecture (L)" class="tb" style="width:auto;padding:0 10px;">Niveau</button>
+  <span id="level-indicator" style="color:#cfe0f2;font-size:13px;min-width:120px;text-align:center;"></span>
+  <span id="slide-counter" style="color:#cfe0f2;font-size:13px;min-width:140px;text-align:center;"></span>
+  <button id="btn-fullscreen" title="Plein écran (F)" class="tb">⛶</button>
+  <button id="btn-help" title="Aide & raccourcis (H)" class="tb">?</button>
+</nav>
+<style>
+  #deck-toolbar .tb { all: unset; box-sizing: border-box; cursor: pointer; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 8px; color: #eef3f9; font-size: 15px; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+  #deck-toolbar .tb:hover, #deck-toolbar .tb:focus-visible { background: rgba(255,255,255,.14); outline: none; }
+  #deck-toolbar .tb.active { background: rgba(184,134,11,.45); }
+</style>
+
+<!-- ================= SOMMAIRE INTERACTIF ================= -->
+<div id="toc-overlay">
+  <button id="toc-close" class="toc-close" aria-label="Fermer">✕</button>
+  <h2>Sommaire interactif</h2>
+  <p class="sub">Cliquer une entrée pour naviguer directement vers la diapositive.</p>
+  <div id="toc-grid" class="toc-grid"></div>
+</div>
+
+<!-- ================= AIDE ================= -->
+<div id="help-overlay">
+  <button id="help-close" class="toc-close" aria-label="Fermer" style="all:unset;cursor:pointer;position:absolute;top:18px;right:22px;color:#cdd9e6;font-size:22px;">✕</button>
+  <h2>Raccourcis clavier</h2>
+  <table>
+    <tr><td class="k">← / →</td><td>Diapositive précédente / suivante</td></tr>
+    <tr><td class="k">P</td><td>Lecture automatique · pause</td></tr>
+    <tr><td class="k">R</td><td>Recommencer l'animation de la diapositive</td></tr>
+    <tr><td class="k">T</td><td>Sommaire interactif</td></tr>
+    <tr><td class="k">L</td><td>Changer le niveau de lecture (1 · 2 · 3)</td></tr>
+    <tr><td class="k">F</td><td>Plein écran</td></tr>
+    <tr><td class="k">Esc / O</td><td>Vue d'ensemble des diapositives</td></tr>
+    <tr><td class="k">H</td><td>Afficher / masquer cette aide</td></tr>
+  </table>
+  <p style="margin-top:22px;max-width:900px;line-height:1.5;">
+    <strong>Niveaux de lecture.</strong> <em>NIVEAU 1</em> : contenu fidèle à l'article (auteurs). <em>NIVEAU 2</em> : explication pédagogique ajoutée.
+    <em>NIVEAU 3</em> : interprétation ajoutée. Les blocs ajoutés sont signalés par le badge « ajout pédagogique ».
+  </p>
+</div>
+
+<!-- ================= PRÉSENTATION ================= -->
+<div class="reveal">
+<div class="slides">
+
+<!-- 01 · TITRE -->
+<section class="slide navy" id="title" data-toc="Page de titre">
+  <div class="frame navy" style="justify-content:center;">
+    <div class="kicker">Séminaire de recherche · Article arXiv:2511.15312 [cs.CV]</div>
+    <h1 style="font-family:var(--serif);font-size:2.05em;line-height:1.15;color:#f4f8fc;margin:.15em 0 .3em;max-width:1100px;">A Multimodal Transformer Approach for UAV Detection and Aerial Object Recognition Using Radar, Audio, and Video Data</h1>
+    <p class="subtitle" style="font-size:.9em;color:#cfe0f2;margin-top:12px;">Présentation académique interactive — transformation fidèle de l'article original</p>
+    <p style="font-size:.66em;margin-top:26px;color:#e8eef5;line-height:1.5;">
+      <strong style="color:#ffe9b3;">Mauro Larrat</strong> (maurolarrat@ufpa.br) &amp; <strong style="color:#ffe9b3;">Claudomiro Sales</strong> (cssj@ufpa.br)<br>
+      Institute of Exact and Natural Sciences, Federal University of Pará, Brazil<br>
+      <span style="color:#9db1c6;">November 22, 2025 · arXiv:2511.15312v1 [cs.CV] 19 Nov 2025</span>
+    </p>
+    <div class="slide-footer"><span>Mots-clés : UAV · drone · detection · recognition · multimodal · transformer</span><span>Présentation dérivée de l'article ; aucune donnée ajoutée</span></div>
+  </div>
+</section>
+
+<!-- 02 · SOMMAIRE -->
+<section class="slide" id="agenda" data-toc="Sommaire">
+  <div class="frame">
+    <div class="kicker">Plan</div>
+    <h2 class="slide-title">Sommaire</h2>
+    <div class="body">
+      <p class="small muted" style="margin:0;">Structure reprise de l'article original. Cliquer un élément pour y aller directement (ou touche <strong>T</strong> pour le sommaire complet).</p>
+      <ol class="agenda-list" style="margin-top:8px;">
+        <li><a href="#/context">1 · Introduction</a> — contexte, problématique, objectifs, contributions</li>
+        <li><a href="#/art1">2 · Related Research</a> — travaux antérieurs</li>
+        <li><a href="#/data1">3 · Multimodal Datasets</a> — deux jeux de données</li>
+        <li><a href="#/pipeline">4 · Data Loading &amp; Preprocessing</a> — §4.1 à §4.3, équations (1) et (2)</li>
+        <li><a href="#/architecture">5 · Multimodal Transformer Architecture &amp; Experimental Setup</a></li>
+        <li><a href="#/results-train">6 · Results</a> — entraînement, test, coût, matrice de confusion</li>
+        <li><a href="#/disc1">7 · Discussion</a></li>
+        <li><a href="#/conclusion">8 · Conclusion</a> — perspectives</li>
+        <li><a href="#/limitations">9 · Limitations of the Study</a></li>
+        <li><a href="#/refs1">References</a> (24) · <a href="#/trace">Traçabilité</a></li>
+      </ol>
+    </div>
+    <div class="slide-footer"><span>Sections 1 à 9 + références de l'article</span><span>Larrat &amp; Sales · 2025</span></div>
+  </div>
+</section>
+
+<!-- 03 · CONTEXTE -->
+<section class="slide" id="context" data-toc="Contexte scientifique">
+  <div class="frame">
+    <div class="sec-tag">§1 Introduction</div>
+    <h2 class="slide-title">Contexte scientifique</h2>
+    <div class="body">
+      <p class="fragment fade-up">La détection et la reconnaissance des <strong>UAV</strong> (drones) sont devenues centrales pour la sécurité nationale et la défense, en raison de la forte prolifération de ces appareils dans les contextes civils et militaires. <span class="cite-chip">Wan et al., 2024</span><span class="cite-chip">Shang et al., 2023</span><span class="cite-chip">Hussein et al., 2020</span><span class="cite-chip">M. A. Khan et al., 2022</span><span class="cite-chip">Elsayed et al., 2021</span><span class="cite-chip">Utebayeva, Ilipbayeva &amp; Matson, 2023</span></p>
+      <p class="fragment fade-up">Les travaux portent sur l'identification, la classification, le suivi et la prévision du comportement des UAV : des tâches qui reposent sur des systèmes de détection fiables.</p>
+      <p class="fragment fade-up">Les méthodes récentes s'appuient majoritairement sur des paradigmes d'apprentissage automatique alimentés par <strong>différents types de données</strong>.</p>
+      <div class="lvl2-panel fragment fade-up"><span class="ped-badge">Niveau 2 · Explication (ajout pédagogique)</span><br>Un système « unimodal » ne voit qu'un seul capteur (ex. une caméra) ; il est donc sensible à ce que ce capteur perçoit mal.</div>
+      <div class="lvl3-panel fragment fade-up"><span class="ped-badge">Niveau 3 · Interprétation (ajout pédagogique)</span><br>Le besoin de multimodalité découle directement de ce constat : diversifier les capteurs réduit la dépendance à une seule modalité.</div>
+    </div>
+    <div class="slide-footer"><span>Source : Introduction, §1 (p. 1–2)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 04 · PROBLÉMATIQUE -->
+<section class="slide" id="problematique" data-toc="Problématique">
+  <div class="frame">
+    <div class="sec-tag">§1 Introduction</div>
+    <h2 class="slide-title">Problématique</h2>
+    <div class="body">
+      <p class="fragment fade-up">La détection est difficile en raison de multiples déterminants : dimensions réduites, propriétés réfléchissantes des matériaux, opération à basse altitude, motifs biomimétiques, technologie furtive et forte autonomie de navigation. <span class="cite-chip">Gao et al., 2023</span><span class="cite-chip">P. Wang et al., 2021</span></p>
+      <p class="fragment fade-up">Le brouillard, les variations de luminosité, les perturbations acoustiques et les entités statiques ou dynamiques dégradent l'efficacité des systèmes de détection. <span class="cite-chip">M. U. Khan et al., 2024</span></p>
+      <p class="fragment fade-up">Contraintes technologiques et coûts de mise en œuvre limitent le déploiement étendu. Les systèmes multi-capteurs posent en outre des problèmes d'<strong>hétérogénéité</strong> et d'<strong>homogénéité</strong> des données.</p>
+      <div class="callout gold fragment fade-up" style="font-size:.7em;"><strong>Question posée par les auteurs :</strong> comment améliorer la précision, la résilience et la généralisation de la détection et de la reconnaissance des UAV en environnement complexe en intégrant des catégories de données hétérogènes ? <span class="cite-chip">Hussain et al., 2024</span></div>
+    </div>
+    <div class="slide-footer"><span>Source : §1, p. 1–2</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 05 · OBJECTIFS -->
+<section class="slide" id="objectifs" data-toc="Objectifs de recherche">
+  <div class="frame">
+    <div class="sec-tag">§1 Introduction</div>
+    <h2 class="slide-title">Objectifs de recherche</h2>
+    <div class="body">
+      <div class="callout fragment fade-up" style="font-size:.78em;">Objectif des auteurs : <strong>enhance the precision, resilience, and generalizability</strong> de la détection et de la reconnaissance des UAV en environnement complexe, en intégrant des catégories de données hétérogènes.</div>
+      <ul class="clean" style="font-size:.7em;">
+        <li class="fragment fade-up">Proposer une architecture <strong>Transformer multimodale</strong> intégrant audio, vidéo RGB, vidéo IR et radar.</li>
+        <li class="fragment fade-up">Discriminer les drones des autres objets aériens : <em>birds, helicopters, airplanes</em>, en particulier en conditions extérieures.</li>
+        <li class="fragment fade-up">Montrer que l'approche améliore la précision de détection par rapport aux systèmes <strong>unimodaux</strong>, grâce à un équilibrage efficace du nombre d'échantillons entre modalités.</li>
+      </ul>
+      <div class="lvl2-panel fragment fade-up"><span class="ped-badge">Niveau 2 · Explication (ajout pédagogique)</span><br>Les auteurs reconnaissent une distribution de classes intrinsèquement déséquilibrée selon les modalités, certaines classes n'apparaissant que pour certains capteurs.</div>
+    </div>
+    <div class="slide-footer"><span>Source : §1, p. 2</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 06 · CONTRIBUTIONS -->
+<section class="slide" id="contributions" data-toc="Contributions originales">
+  <div class="frame">
+    <div class="sec-tag">§1 Introduction · §8 Conclusion</div>
+    <h2 class="slide-title">Contributions originales</h2>
+    <div class="body">
+      <div class="cards c2" style="font-size:.78em;">
+        <div class="card fragment fade-up"><div class="num">1</div><h4>Architecture multimodale</h4>Un Transformer qui intègre <em>radar, audio, RGB et IR</em> ; chaque modalité est traitée puis regroupée dans un cadre intégré.</div>
+        <div class="card fragment fade-up"><div class="num">2</div><h4>Fusion précoce (<em>early fusion</em>)</h4>Les flux de données sont unifiés à un stade précoce, au lieu d'un traitement séparé par modalité ou d'une fusion tardive.</div>
+        <div class="card fragment fade-up"><div class="num">3</div><h4>Prétraitement validé</h4>Réplication cyclique et normalisation z-score, dont l'intégrité est évaluée par divergence de Kullback-Leibler.</div>
+        <div class="card fragment fade-up gold"><div class="num">4</div><h4>Évaluation sur deux jeux tiers</h4>Svanström et al. (2021) et Kang et al. (2024), avec un accent sur la <strong>précision élevée</strong> pour les drones.</div>
+      </div>
+      <p class="small muted fragment fade-up" style="margin-top:6px;">Formulation selon l'article : « a novel multimodal Transformer model » ; « early fusion for data integration ».</p>
+    </div>
+    <div class="slide-footer"><span>Source : §1 (p. 2–3) ; §8</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 07 · MÉTHODOLOGIE -->
+<section class="slide" id="methodologie" data-toc="Méthodologie de recherche">
+  <div class="frame">
+    <div class="sec-tag">§1 Introduction</div>
+    <h2 class="slide-title">Méthodologie de recherche</h2>
+    <div class="body">
+      <div class="two" style="font-size:.7em;">
+        <ul class="clean">
+          <li class="fragment fade-up"><strong>Approche :</strong> appliquée, principalement quantitative.</li>
+          <li class="fragment fade-up"><strong>Nature :</strong> explicative ; procédure <em>expérimentale</em> sur deux jeux de données tiers.</li>
+          <li class="fragment fade-up"><strong>Méthode scientifique :</strong> principalement <em>déductive</em>, s'appuyant sur un modèle et une stratégie de fusion établis.</li>
+        </ul>
+        <ul class="clean">
+          <li class="fragment fade-up">Accent mis sur la <strong>fusion précoce</strong> et sur les limites de modalité.</li>
+          <li class="fragment fade-up">Déséquilibre de classes traité explicitement.</li>
+          <li class="fragment fade-up">Affirmation des auteurs : la fusion précoce est <em>computationally advantageous</em>, avec des performances « comparable to or exceed those of late fusion » <span class="cite-chip">Shukor et al., 2025</span></li>
+        </ul>
+      </div>
+      <div class="lvl3-panel fragment fade-up"><span class="ped-badge">Niveau 3 · Interprétation (ajout pédagogique)</span><br>La revendication « comparable ou supérieure à la fusion tardive » est citée à partir de travaux externes (Shukor et al.) ; elle n'est pas démontrée par une comparaison expérimentale directe dans cet article.</div>
+    </div>
+    <div class="slide-footer"><span>Source : §1, p. 2–3</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 08 · ÉTAT DE L'ART 1 -->
+<section class="slide" id="art1" data-toc="État de l'art (1/2)">
+  <div class="frame">
+    <div class="sec-tag">§2 Related Research (1/2)</div>
+    <h2 class="slide-title">État de l'art — approches multi-capteurs et fusion</h2>
+    <div class="body">
+      <table class="sci" style="font-size:.5em;">
+        <thead><tr><th>Référence</th><th>Démarche (résumé fidèle)</th></tr></thead>
+        <tbody>
+          <tr class="fragment fade-up"><td><span class="cite-chip">Kalafatidis et al., 2025</span></td><td>Système anti-drone <em>SwarmCatcher</em> ; détection par YOLO (CSPDarkNet53 + PANet), mAP@0.5 = 0.856 ; suivi DeepSORT ; fusion tardive ; 5G.</td></tr>
+          <tr class="fragment fade-up"><td><span class="cite-chip">Barisic et al., 2022</span></td><td>Système multi-robots coopératif et autonome ; YOLOv4 Tiny ; LiDAR, stéréo, radar ; filtre de Kalman.</td></tr>
+          <tr class="fragment fade-up"><td><span class="cite-chip">Yuan et al., 2024</span></td><td>Dataset <em>MMAUD</em> : stéréo, LiDAR, radar et audio ; 6 catégories de drones (DJI Mavic 2, Mavic 3, Avata, Phantom 4, M300).</td></tr>
+          <tr class="fragment fade-up"><td><span class="cite-chip">Lee et al., 2023</span></td><td>Détection et classification par CNN (GoogLeNet, ResNet-101, DenseNet-201) + régression logistique multinomiale ; meilleur résultat : fusion à 3 capteurs avec DenseNet-201.</td></tr>
+        </tbody>
+      </table>
+      <p class="x-small muted fragment fade-up">Les détails chiffrés sont reportés par les auteurs de l'article ; ils n'ont pas été réévalués ici.</p>
+    </div>
+    <div class="slide-footer"><span>Source : §2 Related Research</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 09 · ÉTAT DE L'ART 2 -->
+<section class="slide" id="art2" data-toc="État de l'art (2/2)">
+  <div class="frame">
+    <div class="sec-tag">§2 Related Research (2/2)</div>
+    <h2 class="slide-title">État de l'art — ensembles, détection vidéo et acoustique</h2>
+    <div class="body">
+      <table class="sci" style="font-size:.46em;">
+        <thead><tr><th>Référence</th><th>Démarche (résumé fidèle)</th></tr></thead>
+        <tbody>
+          <tr class="fragment fade-up"><td><span class="cite-chip">McCoy, Rawal &amp; Rawat, 2023</span></td><td>Ensembles <em>soft / hard voting</em> (CNN + XGBoost) ; <span class="cite-chip">McCoy, Rawal, Rawat &amp; Sadler, 2023</span> : deux CNN binaires (acoustique, image, RF).</td></tr>
+          <tr class="fragment fade-up"><td><span class="cite-chip">McCoy &amp; Rawat, 2024</span></td><td>Stacking AlexNet / CNN14 / VGG16 : accuracy 99.22 %, recall 98.39 %, F1 99.19 %, log loss 0.022 ; RF seul : 77.34 %.</td></tr>
+          <tr class="fragment fade-up"><td><span class="cite-chip">G. Wang et al., 2025</span></td><td>RTM-UAVDet : RGB + TIR, M-DyConv, 580 k images ; AP 0.5:0.95 = 66.1 ; 72.4 FPS ; 6.9 M paramètres ; 15.6 GFLOPs.</td></tr>
+          <tr class="fragment fade-up"><td><span class="cite-chip">Li, Peng &amp; Yang, 2023</span></td><td>Fusion multi-échelle par GAN + YOLOv5s + CBAM.</td></tr>
+          <tr class="fragment fade-up"><td><span class="cite-chip">Ahn &amp; Kim, 2021</span></td><td>Réseau de neurones en forme de « A » sur spectrogrammes Mel (32 × 40 par micro) ; caméra à 25 FPS ; RMSE 13.045 px.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="slide-footer"><span>Source : §2 Related Research</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 10 · LACUNES -->
+<section class="slide" id="gaps" data-toc="Positionnement & lacunes">
+  <div class="frame">
+    <div class="sec-tag">§2 · Synthèse des auteurs</div>
+    <h2 class="slide-title">Lacune identifiée et positionnement</h2>
+    <div class="body">
+      <div class="callout gold fragment fade-up" style="font-size:.82em;">Constat des auteurs : « While other studies explore interesting directions, <strong>many still treat each modality separately or rely on late fusion with specific models</strong>. »</div>
+      <div class="two" style="font-size:.66em;margin-top:8px;">
+        <div class="card fragment fade-up"><h4>Proposition des auteurs</h4>« By unifying data streams from multiple sensors at an early stage, our method enables seamless interaction between modalities, leading to a richer environmental perception. »</div>
+        <div class="card navy fragment fade-up"><h4>Effets revendiqués</h4>Meilleure détection UAV et reconnaissance ; meilleure résilience face aux conditions opérationnelles variables et aux contraintes propres à chaque capteur.</div>
+      </div>
+      <div class="lvl2-panel fragment fade-up"><span class="ped-badge">Niveau 2 · Explication (ajout pédagogique)</span><br>« Fusion précoce » = les modalités sont combinées avant la décision (ici : un tenseur commun en entrée du Transformer). « Fusion tardive » = chaque modalité est classée séparément puis les décisions sont combinées.</div>
+    </div>
+    <div class="slide-footer"><span>Source : §2 (fin de section)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 11 · JEU DE DONNÉES 1 -->
+<section class="slide" id="data1" data-toc="Jeux de données — jeu n°1">
+  <div class="frame">
+    <div class="sec-tag">§3 Multimodal Datasets · jeu 1</div>
+    <h2 class="slide-title">Jeu de données n°1 — Svanström, Alonso-Fernandez &amp; Englund (2021)</h2>
+    <div class="body">
+      <ul class="clean" style="font-size:.66em;">
+        <li class="fragment fade-up">IR + RGB (vidéo) + audio, collecte sur <strong>aéroports suédois</strong>, standards DRI <span class="cite-chip">Sjaardema, Smith &amp; Birch, 2015</span> <strong>≤ 200 m</strong> <span class="cite-chip">Svanström, Alonso-Fernandez &amp; Englund, 2021</span></li>
+        <li class="fragment fade-up">Drones : Hubsan H107D, DJI Flame Wheel, DJI Phantom 4 Pro ; autres objets : oiseaux, avions, hélicoptères.</li>
+        <li class="fragment fade-up"><strong>650 clips</strong> : 365 IR, 285 visible.</li>
+        <li class="fragment fade-up"><strong>90 enregistrements audio</strong> de 10 s, 44 100 Hz, stéréo (882 000 échantillons).</li>
+        <li class="fragment fade-up">Vidéo originale 320 × 256 à 30 FPS → <strong>128 × 128 à 15 FPS</strong> (≈ 10,7 s → 161 images).</li>
+      </ul>
+      <div class="lvl2-panel fragment fade-up"><span class="ped-badge">Niveau 2 · Explication (ajout pédagogique)</span><br>Un clip « IR » et un clip « RGB » ne sont pas appariés sur la même scène : la modalité est donc traitée en flux distincts (cf. réplication cyclique, §4.1).</div>
+    </div>
+    <div class="slide-footer"><span>Source : §3, p. 4–5</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 12 · JEU DE DONNÉES 2 -->
+<section class="slide" id="data2" data-toc="Jeux de données — jeu n°2 (radar)">
+  <div class="frame">
+    <div class="sec-tag">§3 Multimodal Datasets · jeu 2</div>
+    <h2 class="slide-title">Jeu de données n°2 — radar 60 GHz (Kang et al., 2024)</h2>
+    <div class="body">
+      <ul class="clean" style="font-size:.66em;">
+        <li class="fragment fade-up">Signaux radar collectés <strong>uniquement sur des drones</strong> <span class="cite-chip">Kang et al., 2024</span></li>
+        <li class="fragment fade-up">Représentation : <strong>nombres complexes</strong> ; <strong>1000 frames × 128 fenêtres temporelles × 168 caractéristiques</strong>.</li>
+        <li class="fragment fade-up">La transformation STFT appliquée à ce signal est décrite en §4 (pipeline radar).</li>
+      </ul>
+      <div class="callout fragment fade-up" style="font-size:.66em;">Ce jeu <strong>ne contient aucune information</strong> sur les autres objets détectables (oiseaux, avions, hélicoptères). Les auteurs y voient un <em>défi</em> : de nombreux objets n'ont pas de donnée radar.</div>
+      <div class="lvl3-panel fragment fade-up"><span class="ped-badge">Niveau 3 · Interprétation (ajout pédagogique)</span><br>Cette asymétrie est un test de robustesse pour le modèle face à des modalités incomplètes ou déséquilibrées, selon les auteurs.</div>
+    </div>
+    <div class="slide-footer"><span>Source : §3, p. 5</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 13 · TABLEAU 1 -->
+<section class="slide" id="table1" data-toc="Tableau 1 — données & fichiers">
+  <div class="frame">
+    <div class="sec-tag">§3 · Tableau 1</div>
+    <h2 class="slide-title">Relation entre types de données et fichiers</h2>
+    <div class="body">
+      <table class="sci" style="font-size:.52em;">
+        <caption>Table 1 — Relationship between data types and files for the first Svanström, Alonso-Fernandez, and Englund, 2021 and the second Kang et al., 2024 dataset.</caption>
+        <thead><tr><th>Type de données</th><th>Format</th><th>Classe</th><th class="num">Nombre de fichiers</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="3">Audio</td><td>WAV</td><td>Background</td><td class="num">30</td></tr>
+          <tr><td>WAV</td><td>Drone</td><td class="num">30</td></tr>
+          <tr><td>WAV</td><td>Helicopter</td><td class="num">30</td></tr>
+          <tr><td rowspan="4">IR Video</td><td>MP4</td><td>Airplane</td><td class="num">76</td></tr>
+          <tr><td>MP4</td><td>Bird</td><td class="num">79</td></tr>
+          <tr><td>MP4</td><td>Drone</td><td class="num">157</td></tr>
+          <tr><td>MP4</td><td>Helicopter</td><td class="num">55</td></tr>
+          <tr><td rowspan="4">RGB Video</td><td>MP4</td><td>Airplane</td><td class="num">43</td></tr>
+          <tr><td>MP4</td><td>Bird</td><td class="num">51</td></tr>
+          <tr><td>MP4</td><td>Drone</td><td class="num">114</td></tr>
+          <tr><td>MP4</td><td>Helicopter</td><td class="num">61</td></tr>
+          <tr><td rowspan="2">Radar</td><td>PKL</td><td>Bird</td><td class="num">18</td></tr>
+          <tr><td>PKL</td><td>Drone</td><td class="num">36</td></tr>
+        </tbody>
+      </table>
+      <p class="x-small muted fragment fade-up">Valeurs reproduites à l'identique. Le jeu radar ne comporte que les classes Bird et Drone dans ce tableau (cf. jeu n°2).</p>
+    </div>
+    <div class="slide-footer"><span>Source : §3, Table 1 (p. 5)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 14 · PIPELINE (FIG 1) -->
+<section class="slide" id="pipeline" data-toc="Pipeline de prétraitement (Fig. 1)">
+  <div class="frame">
+    <div class="sec-tag">§4 Data Loading &amp; Preprocessing</div>
+    <h2 class="slide-title">Pipeline de prétraitement — Figure 1</h2>
+    <div class="body" style="flex-direction:row;gap:28px;align-items:center;">
+      <figure class="figure-block tall" style="margin:0;flex-shrink:0;">
+        <img src="assets/figures/figure1_preprocessing_pipeline.png" alt="Figure 1 : pipeline de prétraitement" style="max-height:500px;">
+        <figcaption class="figcaption"><b>Figure 1.</b> This diagram illustrates the sequential and parallel steps involved in preparing data for a multimodal Transformer model. It includes data loading, cyclical replication, feature extraction, standardization, normalization, and final tensor storage.</figcaption>
+      </figure>
+      <ul class="clean" style="font-size:.6em;flex:1;">
+        <li class="fragment fade-up"><strong>Chargement</strong> des données de chaque modalité.</li>
+        <li class="fragment fade-up"><strong>Réplication cyclique</strong> des vidéos (RGB, IR) et du radar.</li>
+        <li class="fragment fade-up"><strong>Extraction</strong> de caractéristiques par modalité.</li>
+        <li class="fragment fade-up"><strong>Standardisation</strong> puis <strong>normalisation</strong> (z-score, Éq. 2).</li>
+        <li class="fragment fade-up"><strong>Stockage</strong> du tenseur final.</li>
+      </ul>
+    </div>
+    <div class="slide-footer"><span>Source : §4, Figure 1 (p. 6)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 15 · TABLEAU 2 + RÉPLICATION -->
+<section class="slide" id="table2" data-toc="Tableau 2 — spécifications & réplication">
+  <div class="frame">
+    <div class="sec-tag">§4 · Tableau 2</div>
+    <h2 class="slide-title">Spécifications des fichiers d'exemple et réplication</h2>
+    <div class="body" style="flex-direction:row;gap:24px;">
+      <table class="sci" style="font-size:.44em;flex:1.35;">
+        <caption>Table 2 — Specifications of example files for each modality and the corresponding NumPy array formats.</caption>
+        <thead><tr><th>Modality</th><th>Attribute</th><th>Example file / value</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="6">Audio</td><td>Format</td><td>BACKGROUND_001.wav — WAV</td></tr>
+          <tr><td>Label / Channels</td><td>background / 2</td></tr>
+          <tr><td>Sampling Rate / Duration</td><td>44100 Hz / 10.00 s</td></tr>
+          <tr><td>NumPy Array Shape</td><td class="mono">(882004,)</td></tr>
+          <tr><td colspan="2" class="muted">Replication Summary — Audio Samples</td><td class="num">40 → 200</td></tr>
+          <tr><td rowspan="6">IR Video</td><td>Format</td><td>IR_AIRPLANE_001.mp4 — MP4</td></tr>
+          <tr><td>Label</td><td>airplane</td></tr>
+          <tr><td>Original → Reduced Resolution</td><td>320 × 256 → 128 × 128</td></tr>
+          <tr><td>Original FPS → Reduced FPS</td><td>30 → 15.00 · Total Frames 161</td></tr>
+          <tr><td>NumPy Array Shape</td><td class="mono">(161, 128, 128, 3)</td></tr>
+          <tr><td colspan="2" class="muted">IR Video Samples</td><td class="num">40 → 200</td></tr>
+        </tbody>
+      </table>
+      <table class="sci" style="font-size:.44em;flex:1;">
+        <thead><tr><th>Modality</th><th>Example file</th><th>Shape / Attribute</th></tr></thead>
+        <tbody>
+          <tr><td>RGB Video</td><td>V_AIRPLANE_017.mp4</td><td>640 × 512 → 128 × 128 · 156 frames · (156, 128, 128, 3)</td></tr>
+          <tr><td>Radar</td><td>mavik_0_still.pkl</td><td>Drone · 60 GHz · complex numbers · 1000 × 128 · <span class="mono">Replication 58 → 200</span></td></tr>
+          <tr><td>RGB Video Samples</td><td colspan="2" class="num">40 → 200</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="slide-footer"><span>Source : §4, Table 2 (p. 6–7) · valeurs de l'article</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 16 · FIG 2 -->
+<section class="slide" id="features" data-toc="Extraction de caractéristiques (Fig. 2)">
+  <div class="frame">
+    <div class="sec-tag">§4 · Extraction des caractéristiques</div>
+    <h2 class="slide-title">Spectrogrammes et images brutes — Figure 2</h2>
+    <div class="body" style="gap:8px;">
+      <div class="fig-grid g4" style="grid-template-columns:repeat(4,1fr);">
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure2a_audio_spectrogram.png" alt="Figure 2a"><figcaption><b>2a</b> Audio spectrogram</figcaption></figure>
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure2b_rgb_frame.png" alt="Figure 2b"><figcaption><b>2b</b> RGB frame</figcaption></figure>
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure2c_radar_spectrogram.png" alt="Figure 2c"><figcaption><b>2c</b> Radar spectrogram</figcaption></figure>
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure2d_ir_frame.png" alt="Figure 2d"><figcaption><b>2d</b> IR frame</figcaption></figure>
+      </div>
+      <p class="small fragment fade-up" style="margin:4px 0 0;"><b>Figure 2.</b> Audio and radar spectrograms, and raw frames from RGB and IR video modalities.</p>
+      <ul class="clean" style="font-size:.5em;">
+        <li class="fragment fade-up"><strong>Audio :</strong> signal → spectrogramme Mel → échelle dB ; standardisation sur 1000 pas de temps × 128 caractéristiques.</li>
+        <li class="fragment fade-up"><strong>Vidéo (RGB, IR) :</strong> redimensionnement à 128 puis aplatissement.</li>
+        <li class="fragment fade-up"><strong>Radar :</strong> magnitude → spectrogramme STFT → dB.</li>
+      </ul>
+    </div>
+    <div class="slide-footer"><span>Source : §4, Figure 2 (p. 7)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 17 · FUSION PRÉCOCE -->
+<section class="slide" id="fusion" data-toc="Fusion précoce & tenseur unifié">
+  <div class="frame">
+    <div class="sec-tag">§4 · Préparation des tenseurs</div>
+    <h2 class="slide-title">Fusion précoce et tenseur unifié</h2>
+    <div class="body" style="gap:6px;">
+      <div id="pipeline-svg" style="width:100%;"></div>
+      <div class="fragment" data-step="0" style="position:absolute;width:1px;height:1px;"></div>
+      <div class="fragment" data-step="1" style="position:absolute;width:1px;height:1px;"></div>
+      <div class="fragment" data-step="2" style="position:absolute;width:1px;height:1px;"></div>
+      <div class="fragment" data-step="3" style="position:absolute;width:1px;height:1px;"></div>
+      <div class="fragment" data-step="4" style="position:absolute;width:1px;height:1px;"></div>
+    </div>
+    <p class="x-small muted" style="margin:0;">Schéma pédagogique reprenant les étapes de la Figure 1 (cliquer → avancer). Le tenseur unifié est <code>torch.Size([800, 1000, 128])</code> = 200 échantillons × 4 modalités, 1000 × 128.</p>
+    <div class="slide-footer"><span>Source : §4 (tenseur unifié, p. 7–8) · schéma ajouté</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 18 · VALIDATION QUALITATIVE (FIG 3) -->
+<section class="slide" id="qualval" data-toc="Validation qualitative — Fig. 3">
+  <div class="frame">
+    <div class="sec-tag">§4.1 Qualitative validation (replication)</div>
+    <h2 class="slide-title">Distributions brutes : original vs réplication — Figure 3</h2>
+    <div class="body" style="gap:8px;">
+      <div class="fig-grid" style="grid-template-columns:repeat(4,1fr);">
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure3a_rgb.png" alt="Figure 3a"><figcaption><b>3a</b> RGB</figcaption></figure>
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure3b_ir.png" alt="Figure 3b"><figcaption><b>3b</b> IR</figcaption></figure>
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure3c_radar.png" alt="Figure 3c"><figcaption><b>3c</b> Radar</figcaption></figure>
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure3d_audio.png" alt="Figure 3d"><figcaption><b>3d</b> Audio</figcaption></figure>
+      </div>
+      <p class="small fragment fade-up" style="margin:2px 0 0;"><b>Figure 3.</b> Data distribution comparison between Raw Original and Raw Replicated (Augmented) for various modalities.</p>
+      <table class="sci fragment fade-up" style="font-size:.4em;">
+        <thead><tr><th>Modalité</th><th class="num">Points (original)</th><th class="num">Moyenne / écart-type (original)</th><th class="num">Moyenne / écart-type (réplique)</th></tr></thead>
+        <tbody>
+          <tr><td>Audio</td><td class="num">26 460 092</td><td class="num">−0.0001 / 0.0863</td><td class="num">std 0.0844</td></tr>
+          <tr><td>Video IR</td><td class="num">228 507 648</td><td class="num">0.3679 / 0.1859</td><td class="num">0.3806 / 0.1828</td></tr>
+          <tr><td>Video RGB</td><td class="num">228 261 888</td><td class="num">0.5052 / 0.1740</td><td class="num">0.5087 / 0.1936</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="slide-footer"><span>Source : §4.1, Figure 3 (p. 10–11)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 19 · KL — ÉQUATION 1 -->
+<section class="slide" id="klval" data-toc="Validation quantitative — KL (Éq. 1)">
+  <div class="frame">
+    <div class="sec-tag">§4.2 Quantitative validation</div>
+    <h2 class="slide-title">Divergence de Kullback-Leibler — Équation (1)</h2>
+    <div class="body" style="gap:10px;">
+      <div class="eq-panel fragment fade-up eq-line" style="padding:10px 22px;">
+        <div class="eq-big">\[ D_{KL}(P\,\|\,Q)=\sum_{x} P(x)\,\log\frac{P(x)}{Q(x)} \]</div>
+        <span class="eq-num">(1)</span>
+      </div>
+      <div class="eq-vars fragment fade-up" style="font-size:.5em;">
+        <ul class="clean">
+          <li>\(P\) : distribution de référence (données brutes originales) ; \(Q\) : distribution comparée (réplication ou données traitées).</li>
+        </ul>
+      </div>
+      <div class="two" style="grid-template-columns:1.2fr 1fr;">
+        <div>
+          <div class="chart-ttl">D<sub>KL</sub> raw vs raw replicated (valeurs de l'article)</div>
+          <div style="height:300px;position:relative;"><canvas id="chart-kl-replication"></canvas></div>
+        </div>
+        <div class="small fragment fade-up">
+          <p>Les auteurs concluent que les valeurs de divergence restent <em>proches de zéro</em> pour la réplication : Audio 0.0174 · IR 0.0351 · RGB 0.0440 · Radar 0.0000.</p>
+          <div class="lvl2-panel" style="margin-top:8px;"><span class="ped-badge">Niveau 2 · Explication (ajout pédagogique)</span><br>D<sub>KL</sub> = 0 si les deux distributions sont identiques ; plus la valeur est grande, plus elles diffèrent.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Source : §4.2, Éq. (1), valeurs §4.2 (p. 11–12)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 20 · FIG 4 -->
+<section class="slide" id="fig4" data-toc="Distributions brutes vs traitées — Fig. 4">
+  <div class="frame">
+    <div class="sec-tag">§4.2 · Figure 4</div>
+    <h2 class="slide-title">Distributions : brut original vs caractéristiques traitées — Figure 4</h2>
+    <div class="body" style="gap:8px;">
+      <div class="fig-grid" style="grid-template-columns:repeat(4,1fr);">
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure4a_rgb.png" alt="Figure 4a"><figcaption><b>4a</b> RGB</figcaption></figure>
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure4b_ir.png" alt="Figure 4b"><figcaption><b>4b</b> IR</figcaption></figure>
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure4c_radar.png" alt="Figure 4c"><figcaption><b>4c</b> Radar</figcaption></figure>
+        <figure class="fig-tile fragment fade-up"><img src="assets/figures/figure4d_audio.png" alt="Figure 4d"><figcaption><b>4d</b> Audio</figcaption></figure>
+      </div>
+      <p class="small fragment fade-up" style="margin:2px 0 0;"><b>Figure 4.</b> Data distribution comparison between Raw Original and Processed Features for various modalities.</p>
+      <table class="sci fragment fade-up" style="font-size:.4em;">
+        <thead><tr><th>Modalité</th><th class="num">Points traités</th><th class="num">Moyenne</th><th class="num">Écart-type</th><th>Étendue</th></tr></thead>
+        <tbody>
+          <tr><td>Radar</td><td class="num">3 840 000</td><td class="num">−36.4307</td><td class="num">9.2168</td><td>−80 → −0.039</td></tr>
+          <tr><td>Video IR</td><td class="num">3 840 000</td><td class="num">0.0491</td><td class="num">0.1265</td><td>—</td></tr>
+          <tr><td>Video RGB</td><td class="num">3 840 000</td><td class="num">0.0847</td><td class="num">0.1996</td><td>max 0.9850</td></tr>
+          <tr><td>Audio</td><td class="num">3 840 000</td><td class="num">−48.7434</td><td class="num">18.0200</td><td>−80 → 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="slide-footer"><span>Source : §4.2, Figure 4 (p. 12–13)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 21 · KL RAW VS PROCESSED -->
+<section class="slide" id="klproc" data-toc="Divergence KL — brut vs traité">
+  <div class="frame">
+    <div class="sec-tag">§4.2 Quantitative validation</div>
+    <h2 class="slide-title">Divergence KL : données brutes vs données traitées</h2>
+    <div class="body" style="gap:10px;">
+      <div class="two" style="grid-template-columns:1.2fr 1fr;">
+        <div>
+          <div class="chart-ttl">D<sub>KL</sub> raw vs processed (valeurs de l'article)</div>
+          <div style="height:340px;position:relative;"><canvas id="chart-kl-processing"></canvas></div>
+        </div>
+        <div class="small">
+          <p class="fragment fade-up">Valeurs rapportées : Audio <strong>11.2957</strong> · IR <strong>3.0393</strong> · RGB <strong>5.1509</strong> · Radar <strong>2.2214</strong>.</p>
+          <p class="fragment fade-up">Ces valeurs concernent la comparaison <em>brut vs traité</em>, qui est une transformation attendue (STFT, dB, z-score), et non l'intégrité de la réplication.</p>
+          <div class="lvl3-panel fragment fade-up" style="margin-top:8px;"><span class="ped-badge">Niveau 3 · Interprétation (ajout pédagogique)</span><br>Le texte de l'article résume la préservation de l'intégrité par « KL divergence values remaining proximal to zero across all modalities » : cette formulation s'applique à la comparaison brut / réplique (diapositive précédente), non à brut / traité.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Source : §4.2, valeurs rapportées (p. 13)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 22 · ÉQUATION 2 -->
+<section class="slide" id="zscore" data-toc="Normalisation Z-score (Éq. 2)">
+  <div class="frame">
+    <div class="sec-tag">§4.3 Normalization</div>
+    <h2 class="slide-title">Normalisation z-score — Équation (2)</h2>
+    <div class="body" style="gap:12px;">
+      <div class="eq-panel fragment fade-up eq-line" style="padding:14px 22px;">
+        <div class="eq-big">\[ X' = \frac{X-\mu}{\sigma} \]</div>
+        <span class="eq-num">(2)</span>
+      </div>
+      <ul class="clean" style="font-size:.6em;">
+        <li class="fragment fade-up">\(X\) : valeurs d'une modalité avant normalisation ; \(X'\) : valeurs normalisées.</li>
+        <li class="fragment fade-up">\(\mu\) : moyenne ; \(\sigma\) : écart-type.</li>
+        <li class="fragment fade-up">Le tenseur unifié obtenu est <code>torch.Size([800, 1000, 128])</code> : 200 échantillons par modalité × 1000 × 128.</li>
+      </ul>
+      <div class="lvl2-panel fragment fade-up"><span class="ped-badge">Niveau 2 · Explication (ajout pédagogique)</span><br>Après z-score, une distribution a une moyenne de 0 et un écart-type de 1 : les modalités deviennent comparables en amplitude avant la fusion.</div>
+    </div>
+    <div class="slide-footer"><span>Source : §4.3, Éq. (2)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 23 · ARCHITECTURE (FIG 5) -->
+<section class="slide" id="architecture" data-toc="Architecture du Transformer (Fig. 5)">
+  <div class="frame">
+    <div class="sec-tag">§5.1 Multimodal Transformer Architecture</div>
+    <h2 class="slide-title">Architecture du système proposé — Figure 5</h2>
+    <div class="body" style="flex-direction:row;gap:26px;align-items:flex-start;">
+      <figure class="figure-block" style="margin:0;flex-shrink:0;">
+        <img src="assets/figures/figure5_transformer_architecture.png" alt="Figure 5" style="max-height:500px;">
+        <figcaption class="figcaption"><b>Figure 5.</b> This diagram illustrates the forward pass of the multimodal Transformer, detailing how audio, IR video, RGB video, and radar inputs are processed through individual projections, positional encoding, a shared Transformer encoder, and a final classification head to predict the target class.</figcaption>
+      </figure>
+      <ul class="clean" style="font-size:.52em;flex:1;">
+        <li class="fragment fade-up"><strong>Projection d'entrée</strong> linéaire → <code>d_model = 256</code>.</li>
+        <li class="fragment fade-up"><strong>Encodage positionnel</strong> sinusoïdal, <code>max_len = 1000</code>.</li>
+        <li class="fragment fade-up"><strong>Encodeur Transformer</strong> <code>nn.TransformerEncoderLayer</code> × 2, 4 têtes, <code>dim_feedforward = 1024</code>, GELU, dropout 0.2, <code>batch_first = True</code>.</li>
+        <li class="fragment fade-up"><strong>Mean pooling</strong> sur la séquence, puis <strong>LayerNorm</strong>.</li>
+        <li class="fragment fade-up"><strong>Tête de classification</strong> : Linear 256 → 512, GELU, dropout 0.2, Linear 512 → <code>num_classes</code>.</li>
+      </ul>
+    </div>
+    <div class="slide-footer"><span>Source : §5.1, Figure 5 (p. 14–15)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 24 · PROTOCOLE / CONFIGURATION -->
+<section class="slide" id="setup" data-toc="Configuration expérimentale">
+  <div class="frame">
+    <div class="sec-tag">§5.2 Experimental Setup</div>
+    <h2 class="slide-title">Protocole expérimental et hyperparamètres</h2>
+    <div class="body" style="gap:10px;">
+      <div class="cards c3" style="font-size:.7em;">
+        <div class="card fragment fade-up"><h4>Découpage</h4>Stratifié : <strong>60 / 20 / 20</strong> (entraînement / validation / test).</div>
+        <div class="card fragment fade-up"><h4>Optimisation</h4>Cross-entropy ; <strong>AdamW</strong>, lr = 1e−4, weight decay = 1e−2.</div>
+        <div class="card fragment fade-up"><h4>Régulation</h4><strong>ReduceLROnPlateau</strong> (val acc, patience 5, factor 0.5) ; <strong>early stopping</strong> patience 20 ; max 100 époques.</div>
+      </div>
+      <div class="lvl2-panel fragment fade-up"><span class="ped-badge">Niveau 2 · Explication (ajout pédagogique)</span><br>L'arrêt effectif a eu lieu à l'époque 37 par <em>early stopping</em> (patience 20 ; cf. diapositive 26), bien en deçà du maximum de 100 époques.</div>
+    </div>
+    <div class="slide-footer"><span>Source : §5.2 (p. 15–16)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 25 · TABLEAU 3 -->
+<section class="slide" id="table3" data-toc="Tableau 3 — distribution des classes">
+  <div class="frame">
+    <div class="sec-tag">§5.2 · Tableau 3</div>
+    <h2 class="slide-title">Répartition des classes par ensemble</h2>
+    <div class="body" style="flex-direction:row;gap:24px;">
+      <table class="sci" style="font-size:.5em;flex:1;">
+        <caption>Table 3 — Class distribution across training, validation and test sets.</caption>
+        <thead><tr><th>Classe</th><th class="num">Train (440)</th><th class="num">Val (200)</th><th class="num">Test (160)</th></tr></thead>
+        <tbody>
+          <tr><td>airplane</td><td class="num">55 (12.50 %)</td><td class="num">25</td><td class="num">20</td></tr>
+          <tr><td>background</td><td class="num">44 (10.00 %)</td><td class="num">20</td><td class="num">16</td></tr>
+          <tr><td>bird</td><td class="num">97 (22.05 %)</td><td class="num">44</td><td class="num">35</td></tr>
+          <tr class="hl-row"><td>drone</td><td class="num">156 (35.45 %)</td><td class="num">71</td><td class="num">57</td></tr>
+          <tr><td>helicopter</td><td class="num">88 (20.00 %)</td><td class="num">40</td><td class="num">32</td></tr>
+        </tbody>
+      </table>
+      <div style="flex:1;height:360px;position:relative;"><canvas id="chart-distribution"></canvas></div>
+    </div>
+    <div class="slide-footer"><span>Source : §5.2, Table 3 (p. 16)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 26 · RÉSULTATS — ENTRAÎNEMENT (FIG 6) -->
+<section class="slide" id="results-train" data-toc="Résultats — entraînement (Fig. 6)">
+  <div class="frame">
+    <div class="sec-tag">§6 Results · entraînement</div>
+    <h2 class="slide-title">Évolution de l'entraînement — Figure 6</h2>
+    <div class="body" style="flex-direction:row;gap:22px;align-items:flex-start;">
+      <figure class="figure-block wide" style="margin:0;flex:1.5;">
+        <img src="assets/figures/figure6_training_evolution.png" alt="Figure 6" style="max-height:440px;">
+        <figcaption class="figcaption"><b>Figure 6.</b> Evolution of Model Performance Metrics: training loss and accuracy, and validation metrics (accuracy, F1-score, recall, precision, specificity) throughout the training epochs. Test set performance is referenced by the horizontal dotted lines.</figcaption>
+      </figure>
+      <div style="flex:1;display:flex;flex-direction:column;gap:10px;">
+        <div class="small muted fragment fade-up">Valeurs ponctuelles rapportées par l'article à l'arrêt (époque 37) :</div>
+        <div class="stat-block fragment fade-up"><div class="big-num counter" data-target="0.0307" data-decimals="4">0.0307</div><div class="lbl">Train loss (époque 37)</div></div>
+        <div class="stat-block fragment fade-up"><div class="big-num counter" data-target="0.9886" data-decimals="4">0.9886</div><div class="lbl">Train accuracy (époque 37)</div></div>
+        <div class="stat-block gold fragment fade-up"><div class="big-num counter" data-target="0.9600" data-decimals="4">0.9600</div><div class="lbl">Meilleure val. accuracy (« best validation accuracy »)</div></div>
+        <p class="x-small muted fragment fade-up" style="margin:0;">Val. à l'arrêt : acc 0.9500 · recall 0.9606 · precision 0.9594 · F1 0.9593 · specificity 0.9861. Arrêt après 10 époques sans amélioration.</p>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Source : §6, Figure 6 (p. 17–18)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 27 · RÉSULTATS — TEST (TABLEAU 4) -->
+<section class="slide" id="results-test" data-toc="Résultats — test & coût (Tableau 4)">
+  <div class="frame">
+    <div class="sec-tag">§6 Results · Table 4</div>
+    <h2 class="slide-title">Performances sur le jeu de test et coût de calcul — Table 4</h2>
+    <div class="body" style="flex-direction:row;gap:24px;">
+      <div style="flex:1.1;display:flex;flex-direction:column;gap:8px;">
+        <table class="sci" style="font-size:.5em;">
+          <caption>Table 4 — Performance metrics and computational cost of the final model on the test set.</caption>
+          <thead><tr><th>Category</th><th>Metric</th><th class="num">Value</th><th>Unit</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="5">Model Evaluation</td><td>Test Accuracy</td><td class="num">0.9812</td><td>−</td></tr>
+            <tr><td>Test Recall (Macro Avg)</td><td class="num">0.9873</td><td>−</td></tr>
+            <tr><td>Test Precision (Macro Avg)</td><td class="num">0.9787</td><td>−</td></tr>
+            <tr><td>Test F1 Score (Macro Avg)</td><td class="num">0.9826</td><td>−</td></tr>
+            <tr><td>Test Specificity (Macro Avg)</td><td class="num">0.9954</td><td>−</td></tr>
+            <tr><td rowspan="3">Computational Cost</td><td>Floating point operation</td><td class="num">1.09</td><td>GFLOPs</td></tr>
+            <tr><td>Model parameters</td><td class="num">1.22</td><td>M</td></tr>
+            <tr><td>Inference speed</td><td class="num">41.11</td><td>FPS</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+        <div class="chart-ttl">Métriques macro-moyennées sur le jeu de test (valeurs du Tableau 4)</div>
+        <div style="height:330px;position:relative;"><canvas id="chart-metrics"></canvas></div>
+        <div class="small muted">Inférence : <span class="counter big-num" style="font-size:1.2em;" data-target="41.11" data-decimals="2">41.11</span> FPS</div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Source : §6, Table 4 (p. 18)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 28 · MATRICE DE CONFUSION (FIG 7) -->
+<section class="slide" id="confusion" data-toc="Matrice de confusion (Fig. 7)">
+  <div class="frame">
+    <div class="sec-tag">§6 Results · Figure 7</div>
+    <h2 class="slide-title">Matrice de confusion — Figure 7</h2>
+    <div class="body" style="flex-direction:row;gap:26px;align-items:center;">
+      <div style="flex:1.25;">
+        <div class="small muted" style="margin-bottom:6px;">Lignes = classe réelle · colonnes = classe prédite (jeu de test, 160 échantillons)</div>
+        <div id="confusion-grid"></div>
+        <p class="x-small muted" style="margin-top:8px;">Rebâtie en SVG/CSS à partir des valeurs de l'article (Figure 7 et §6). Les cellules d'erreur sont en rouge.</p>
+      </div>
+      <div style="flex:.9;display:flex;flex-direction:column;gap:10px;font-size:.6em;">
+        <div class="fragment fade-up">Diagonale : <strong>20</strong> airplane · <strong>16</strong> background · <strong>34</strong> bird · <strong>55</strong> drone · <strong>32</strong> helicopter.</div>
+        <div class="fragment fade-up">Seules erreurs : <strong>1</strong> bird → airplane et <strong>2</strong> drone → helicopter.</div>
+        <div class="fragment fade-up">Drone : précision parfaite ; rappel 55 / 57.</div>
+        <div class="lvl3-panel fragment fade-up"><span class="ped-badge">Niveau 3 · Interprétation (ajout pédagogique)</span><br>Les auteurs qualifient ces erreurs de « nuanced challenges at the boundaries of feature discriminability ».</div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Source : §6, Figure 7 (p. 19)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 29 · DISCUSSION 1 -->
+<section class="slide" id="disc1" data-toc="Discussion — lecture des métriques">
+  <div class="frame">
+    <div class="sec-tag">§7 Discussion</div>
+    <h2 class="slide-title">Discussion — lecture des métriques macro-moyennées</h2>
+    <div class="body" style="gap:8px;">
+      <table class="sci" style="font-size:.5em;">
+        <thead><tr><th>Métrique</th><th class="num">Valeur</th><th>Lecture donnée par les auteurs</th></tr></thead>
+        <tbody>
+          <tr class="fragment fade-up"><td>Accuracy</td><td class="num">0.9812</td><td>≈ 98.12 % des prédictions sont correctes.</td></tr>
+          <tr class="fragment fade-up"><td>Recall (macro)</td><td class="num">0.9873</td><td>« if 100 drones were present, the model would detect approximately 99 of them ».</td></tr>
+          <tr class="fragment fade-up"><td>Precision (macro)</td><td class="num">0.9787</td><td>Prédictions positives très fiables ; réduit les fausses alarmes.</td></tr>
+          <tr class="fragment fade-up"><td>F1-score (macro)</td><td class="num">0.9826</td><td>Moyenne harmonique de la précision et du rappel.</td></tr>
+          <tr class="fragment fade-up"><td>Specificity (macro)</td><td class="num">0.9954</td><td>≈ 99.5 % des instances négatives correctement identifiées.</td></tr>
+        </tbody>
+      </table>
+      <div class="lvl2-panel fragment fade-up"><span class="ped-badge">Niveau 2 · Explication (ajout pédagogique)</span><br>Les valeurs « macro » sont des moyennes par classe : chaque classe compte de la même façon, quel que soit son effectif.</div>
+    </div>
+    <div class="slide-footer"><span>Source : §7, p. 19–20</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 30 · DISCUSSION 2 -->
+<section class="slide" id="disc2" data-toc="Discussion — analyse granulaire">
+  <div class="frame">
+    <div class="sec-tag">§7 Discussion</div>
+    <h2 class="slide-title">Discussion — analyse granulaire et architecture</h2>
+    <div class="body" style="gap:10px;">
+      <ul class="clean" style="font-size:.6em;">
+        <li class="fragment fade-up"><strong>Drones :</strong> « perfect precision (no non-drones were misclassified as drones) » et « near-perfect recall (only 2 out of 57 drones were misclassified as helicopters) ».</li>
+        <li class="fragment fade-up"><strong>Oiseaux :</strong> « notably robust » malgré leur petite taille et leur apparence variable ; « one bird was misclassified as an airplane ».</li>
+        <li class="fragment fade-up">Explication avancée par les auteurs : « inherent visual or spectral similarities » ou conditions environnementales.</li>
+        <li class="fragment fade-up">Les auteurs attribuent la performance à la capacité du Transformer à intégrer les capteurs : radar (portée et vitesse précises), vidéo (contexte et identification), audio (signatures acoustiques).</li>
+      </ul>
+      <div class="lvl3-panel fragment fade-up"><span class="ped-badge">Niveau 3 · Interprétation (ajout pédagogique)</span><br>L'attribution de la performance à la fusion n'est pas testée par une ablation dans l'article (pas d'expérience modalité par modalité rapportée) : elle reste une interprétation des auteurs.</div>
+    </div>
+    <div class="slide-footer"><span>Source : §7, p. 20</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 31 · CONCLUSION -->
+<section class="slide" id="conclusion" data-toc="Conclusion">
+  <div class="frame">
+    <div class="sec-tag">§8 Conclusion</div>
+    <h2 class="slide-title">Conclusion</h2>
+    <div class="body" style="gap:10px;">
+      <ul class="clean" style="font-size:.62em;">
+        <li class="fragment fade-up">Un modèle <strong>Transformer multimodal</strong> a été développé et évalué sur radar, vidéo (RGB et IR) et audio.</li>
+        <li class="fragment fade-up">Sur le jeu de test indépendant : accuracy 0.9812 · recall 0.9873 · precision 0.9787 · F1 0.9826 · specificity 0.9954.</li>
+        <li class="fragment fade-up">Contribution affirmée : efficacité de la fusion via Transformer, grâce à l'<em>auto-attention</em> capturant des dépendances <strong>intra-modales</strong> et <strong>inter-modales</strong>.</li>
+        <li class="fragment fade-up">Erreurs isolées (bird → airplane ; drone → helicopter) décrites comme « subtle feature overlaps rather than systemic limitations ».</li>
+      </ul>
+      <div class="callout gold fragment fade-up" style="font-size:.6em;">« … achieve state-of-the-art performance » — formulation des auteurs ; elle n'est pas comparée à une baseline dans cet article (cf. limites, diapositive 33).</div>
+    </div>
+    <div class="slide-footer"><span>Source : §8 Conclusion (p. 20–21)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 32 · PERSPECTIVES -->
+<section class="slide" id="perspectives" data-toc="Perspectives">
+  <div class="frame">
+    <div class="sec-tag">§8 Conclusion · Future work</div>
+    <h2 class="slide-title">Perspectives annoncées par les auteurs</h2>
+    <div class="body">
+      <div class="cards c2" style="font-size:.66em;">
+        <div class="card fragment fade-up"><h4>Enhanced Feature Engineering</h4>Techniques d'extraction plus avancées, pour les classes qui se chevauchent : descripteurs <em>spectraux, spatio-temporels ou sémantiques</em>.</div>
+        <div class="card fragment fade-up"><h4>Architectural Optimization</h4>Nouveaux mécanismes d'attention, profondeur de l'encodeur, modélisation temporelle explicite pour les dépendances à longue portée.</div>
+        <div class="card fragment fade-up"><h4>Dataset Expansion and Robustness</h4>Diversité environnementale, conditions difficiles (météo, occlusions, bruit capteur), augmentation de données adaptative.</div>
+        <div class="card fragment fade-up gold"><h4>Real-time Deployment</h4>Optimisation pour le edge : quantification, élagage (<em>pruning</em>), distillation de connaissances.</div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Source : §8 (liste des directions futures)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 33 · LIMITES -->
+<section class="slide" id="limitations" data-toc="Limites de l'étude">
+  <div class="frame">
+    <div class="sec-tag">§9 Limitations of the Study</div>
+    <h2 class="slide-title">Limites de l'étude (telles que formulées par les auteurs)</h2>
+    <div class="body" style="gap:10px;">
+      <div class="callout fragment fade-up" style="font-size:.66em;">« A primary limitation of this study pertains to the scope and inherent diversity of the training and test data. » Le jeu a été <strong>collecté sous des conditions environnementales spécifiques</strong> et sa taille est <strong>relativement contrôlée</strong>.</div>
+      <ul class="clean" style="font-size:.6em;">
+        <li class="fragment fade-up">La réplication cyclique augmente le nombre d'échantillons, mais l'exposition à la <strong>variabilité réelle</strong> reste limitée : distances, conditions atmosphériques (brouillard, pluie), fouillis de fond (<em>background clutter</em>), niveaux de bruit.</li>
+        <li class="fragment fade-up">Les performances hors de la distribution du jeu de test « requires further comprehensive validation ».</li>
+      </ul>
+      <div class="lvl2-panel fragment fade-up"><span class="ped-badge">Niveau 2 · Explication (ajout pédagogique)</span><br>Un seul jeu de test, même stratifié, ne garantit pas la généralisation à des environnements non représentés dans les données.</div>
+    </div>
+    <div class="slide-footer"><span>Source : §9, p. 21–22</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 34-36 · RÉFÉRENCES (générées depuis data/references.json) -->
+<section class="slide" id="refs1" data-toc="Références bibliographiques (1/3)">
+  <div class="frame">
+    <div class="sec-tag">Références · 1/3</div>
+    <h2 class="slide-title">Références bibliographiques</h2>
+    <div class="body"><!--REFS:1--></div>
+    <div class="slide-footer"><span>Références de l'article, reprises intégralement (1–8)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+<section class="slide" id="refs2" data-toc="Références bibliographiques (2/3)">
+  <div class="frame">
+    <div class="sec-tag">Références · 2/3</div>
+    <h2 class="slide-title">Références bibliographiques</h2>
+    <div class="body"><!--REFS:2--></div>
+    <div class="slide-footer"><span>Références de l'article (9–16)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+<section class="slide" id="refs3" data-toc="Références bibliographiques (3/3)">
+  <div class="frame">
+    <div class="sec-tag">Références · 3/3</div>
+    <h2 class="slide-title">Références bibliographiques</h2>
+    <div class="body"><!--REFS:3--></div>
+    <div class="slide-footer"><span>Références de l'article (17–24)</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 37 · TRAÇABILITÉ -->
+<section class="slide" id="trace" data-toc="Traçabilité scientifique">
+  <div class="frame">
+    <div class="sec-tag">Contrôle qualité</div>
+    <h2 class="slide-title">Traçabilité scientifique (résumé)</h2>
+    <div class="body"><!--TRACE--></div>
+    <div class="slide-footer"><span>Tableau complet : TRACEABILITY.md · vérifications automatiques dans build_deck.py</span><span class="cite">Larrat &amp; Sales, arXiv:2511.15312</span></div>
+  </div>
+</section>
+
+<!-- 38 · MERCI -->
+<section class="slide navy" id="thanks" data-toc="Merci — questions">
+  <div class="frame navy" style="justify-content:center;align-items:center;text-align:center;">
+    <h1 style="font-family:var(--serif);font-size:1.9em;color:#f4f8fc;margin:0;">Merci</h1>
+    <p style="font-size:.7em;color:#cfe0f2;margin-top:14px;">Questions et discussion</p>
+    <p class="small" style="color:#9db1c6;margin-top:24px;">Mauro Larrat · Claudomiro Sales — Federal University of Pará · arXiv:2511.15312v1</p>
+  </div>
+</section>
+
+</div>
+</div>
+
+<!-- ================= SCRIPTS (hors ligne) ================= -->
+<script>
+  window.MathJax = {
+    loader: { paths: { mathjax: 'vendor/mathjax/es5' } },
+    tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+    options: { skipHtmlTags: ['script','noscript','style','textarea','pre'] },
+    startup: { typeset: true }
+  };
+</script>
+<script src="vendor/reveal/reveal.js"></script>
+<script src="vendor/chartjs/chart.umd.js"></script>
+<script src="vendor/mathjax/es5/tex-chtml.js" id="MathJax-script" async></script>
+<script src="js/navigation.js"></script>
+<script src="js/animations.js"></script>
+<script src="js/presentation.js"></script>
+<script>
+  // barre de progression
+  (function () {
+    function upd() {
+      var bar = document.getElementById('progress-bar');
+      if (!bar || !window.Reveal || !Reveal.isReady()) return;
+      var total = Reveal.getTotalSlides() - 1;
+      bar.style.width = (total > 0 ? (Reveal.getSlidePastCount() / total) * 100 : 0) + '%';
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      var t = setInterval(function () { if (window.Reveal && Reveal.isReady && Reveal.isReady()) { clearInterval(t); Reveal.addEventListener('slidechanged', upd); upd(); } }, 200);
+    });
+  })();
+</script>
+</body>
+</html>

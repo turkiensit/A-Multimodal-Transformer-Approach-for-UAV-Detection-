@@ -1,0 +1,330 @@
+{
+  "article": {
+    "title": "A Multimodal Transformer Approach for UAV Detection and Aerial Object Recognition Using Radar, Audio, and Video Data",
+    "authors": [
+      "Mauro Larrat",
+      "Claudomiro Sales"
+    ],
+    "emails": [
+      "maurolarrat@ufpa.br",
+      "cssj@ufpa.br"
+    ],
+    "affiliation": "Institute of Exact and Natural Sciences, Federal University of Pará, Brazil",
+    "date": "November 22, 2025",
+    "arxiv": "arXiv:2511.15312v1 [cs.CV] 19 Nov 2025"
+  },
+  "references": [
+    {
+      "id": 1,
+      "key": "Ahn & Kim, 2021",
+      "authors": "Ahn, Jongsik and Min Young Kim",
+      "year": "2021",
+      "title": "Positional estimation of invisible drone using acoustic array with A-shaped neural network",
+      "venue": "2021 International Conference on Artificial Intelligence in Information and Communication (ICAIIC)",
+      "pages": "pp. 320–324",
+      "doi": "10.1109/ICAIIC51459.2021.9415272",
+      "cited_on_slides": [
+        9
+      ]
+    },
+    {
+      "id": 2,
+      "key": "Barisic et al., 2022",
+      "authors": "Barisic, Antonella et al.",
+      "year": "2022",
+      "title": "Multi-Robot System for Autonomous Cooperative Counter-UAS Missions: Design, Integration, and Field Testing",
+      "venue": "2022 IEEE International Symposium on Safety, Security, and Rescue Robotics (SSRR)",
+      "pages": "pp. 203–210",
+      "doi": "10.1109/SSRR56537.2022.10018733",
+      "cited_on_slides": [
+        8
+      ]
+    },
+    {
+      "id": 3,
+      "key": "Elsayed et al., 2021",
+      "authors": "Elsayed, Mohamed et al.",
+      "year": "2021",
+      "title": "Review on Real-Time Drone Detection Based on Visual Band Electro-Optical (EO) Sensor",
+      "venue": "2021 Tenth International Conference on Intelligent Computing and Information Systems (ICICIS)",
+      "pages": "pp. 57–65",
+      "doi": "10.1109/ICICIS52592.2021.9694151",
+      "cited_on_slides": [
+        3
+      ]
+    },
+    {
+      "id": 4,
+      "key": "Gao et al., 2023",
+      "authors": "Gao, Chengshuai et al.",
+      "year": "2023",
+      "title": "Research on Anti Drone Swarm Technology Based on Complex Urban Environment",
+      "venue": "2023 International Conference on Network, Multimedia and Information Technology (NMITCON)",
+      "pages": "pp. 1–6",
+      "doi": "10.1109/NMITCON58196.2023.10275854",
+      "cited_on_slides": [
+        4
+      ]
+    },
+    {
+      "id": 5,
+      "key": "Hussain et al., 2024",
+      "authors": "Hussain, Mazhar et al.",
+      "year": "2024",
+      "title": "A Comprehensive Review on Deep Learning-Based Data Fusion",
+      "venue": "IEEE Access 12",
+      "pages": "pp. 180093–180124",
+      "doi": "10.1109/ACCESS.2024.3508271",
+      "cited_on_slides": [
+        4
+      ]
+    },
+    {
+      "id": 6,
+      "key": "Hussein et al., 2020",
+      "authors": "Hussein, Mahmoud et al.",
+      "year": "2020",
+      "title": "Key Enabling Technologies for Drones",
+      "venue": "2020 23rd Euromicro Conference on Digital System Design (DSD)",
+      "pages": "pp. 489–496",
+      "doi": "10.1109/DSD51259.2020.00083",
+      "cited_on_slides": [
+        3
+      ]
+    },
+    {
+      "id": 7,
+      "key": "Kalafatidis et al., 2025",
+      "authors": "Kalafatidis, Sarantis et al.",
+      "year": "2025",
+      "title": "SwarmCatcher: An AI-Powered Anti-Drone Surveillance System for Public Safety Over 5G and Beyond Ecosystems",
+      "venue": "2025 28th Conference on Innovation in Clouds, Internet and Networks (ICIN)",
+      "pages": "pp. 173–180",
+      "doi": "10.1109/ICIN64016.2025.10943055",
+      "cited_on_slides": [
+        8
+      ]
+    },
+    {
+      "id": 8,
+      "key": "Kang et al., 2024",
+      "authors": "Kang, S. et al.",
+      "year": "March 2024",
+      "title": "Millimeter Wave 60 GHz Radar Measurements: UAS and Birds",
+      "venue": "Tech. rep. IEEE Dataport",
+      "url": "https://dx.doi.org",
+      "cited_on_slides": [
+        12,
+        13
+      ]
+    },
+    {
+      "id": 9,
+      "key": "M. U. Khan et al., 2024",
+      "authors": "Khan, Misha Urooj et al.",
+      "year": "2024",
+      "title": "SafeSpace MFNet: Precise and Efficient MultiFeature Drone Detection Network",
+      "venue": "IEEE Transactions on Vehicular Technology 73.3",
+      "pages": "pp. 3106–3118",
+      "doi": "10.1109/TVT.2023.3323313",
+      "cited_on_slides": [
+        4
+      ]
+    },
+    {
+      "id": 10,
+      "key": "M. A. Khan et al., 2022",
+      "authors": "Khan, Muhammad Asif et al.",
+      "year": "2022",
+      "title": "On the Detection of Unauthorized Drones—Techniques and Future Perspectives: A Review",
+      "venue": "IEEE Sensors Journal 22.12",
+      "pages": "pp. 11439–11455",
+      "doi": "10.1109/JSEN.2022.3171293",
+      "cited_on_slides": [
+        3
+      ]
+    },
+    {
+      "id": 11,
+      "key": "Lee et al., 2023",
+      "authors": "Lee, Hunje et al.",
+      "year": "2023",
+      "title": "CNN-Based UAV Detection and Classification Using Sensor Fusion",
+      "venue": "IEEE Access 11",
+      "pages": "pp. 68791–68808",
+      "doi": "10.1109/ACCESS.2023.3293124",
+      "cited_on_slides": [
+        8
+      ]
+    },
+    {
+      "id": 12,
+      "key": "Li, Peng & Yang, 2023",
+      "authors": "Li, Rui, Yi Peng, and Qingqing Yang",
+      "year": "2023",
+      "title": "Fusion enhancement : UAV target detection based on multi-modal GAN",
+      "venue": "2023 IEEE 7th Information Technology and Mechatronics Engineering Conference (ITOEC), Vol. 7",
+      "pages": "pp. 1953–1957",
+      "doi": "10.1109/ITOEC57671.2023.10291920",
+      "cited_on_slides": [
+        9
+      ]
+    },
+    {
+      "id": 13,
+      "key": "McCoy, Rawal & Rawat, 2023",
+      "authors": "McCoy, James, Atul Rawal, and Danda B. Rawat",
+      "year": "2023",
+      "title": "Ensemble Learning for UAV Detection: Developing a Multi-Class Multimodal Dataset",
+      "venue": "2023 IEEE 24th International Conference on Information Reuse and Integration for Data Science (IRI)",
+      "pages": "pp. 101–106",
+      "doi": "10.1109/IRI58017.2023.00025",
+      "cited_on_slides": [
+        9
+      ]
+    },
+    {
+      "id": 14,
+      "key": "McCoy, Rawal, Rawat & Sadler, 2023",
+      "authors": "McCoy, James, Atul Rawal, Danda B. Rawat, and Brian M. Sadler",
+      "year": "2023",
+      "title": "Ensemble Deep Learning for Sustainable Multimodal UAV Classification",
+      "venue": "IEEE Transactions on Intelligent Transportation Systems 24.12",
+      "pages": "pp. 15425–15434",
+      "doi": "10.1109/TITS.2022.3170643",
+      "cited_on_slides": [
+        9
+      ]
+    },
+    {
+      "id": 15,
+      "key": "McCoy & Rawat, 2024",
+      "authors": "McCoy, James and Danda B Rawat",
+      "year": "2024",
+      "title": "Optimized Machine Learning Based Multimodal UAV Detection Using Ensemble Stacking",
+      "venue": "2024 IEEE 6th International Conference on Cognitive Machine Intelligence (CogMI)",
+      "pages": "pp. 40–49",
+      "doi": "10.1109/CogMI62246.2024.00016",
+      "cited_on_slides": [
+        9
+      ]
+    },
+    {
+      "id": 16,
+      "key": "Shang et al., 2023",
+      "authors": "Shang, Yuanfeng et al.",
+      "year": "2023",
+      "title": "AD-YOLOv5s based UAV detection for low altitude security",
+      "venue": "International Journal of Micro Air Vehicles 15",
+      "pages": "p. 17568293231190017",
+      "doi": "10.1177/17568293231190017",
+      "cited_on_slides": [
+        3
+      ]
+    },
+    {
+      "id": 17,
+      "key": "Shukor et al., 2025",
+      "authors": "Shukor, Mustafa et al.",
+      "year": "2025",
+      "title": "Scaling Laws for Native Multimodal Models",
+      "venue": "arXiv preprint",
+      "arxiv": "arXiv:2504.07951 [cs.CV]",
+      "url": "https://arxiv.org/abs/2504.07951",
+      "cited_on_slides": [
+        7
+      ]
+    },
+    {
+      "id": 18,
+      "key": "Sjaardema, Smith & Birch, 2015",
+      "authors": "Sjaardema, Tracy A, Collin S Smith, and Gabriel Carisle Birch",
+      "year": "2015",
+      "title": "History and Evolution of the Johnson Criteria",
+      "venue": "Tech. rep. Sandia National Lab.(SNL-NM), Albuquerque, NM (United States)",
+      "cited_on_slides": [
+        11
+      ]
+    },
+    {
+      "id": 19,
+      "key": "Svanström, Alonso-Fernandez & Englund, 2021",
+      "authors": "Svanström, Fredrik, Fernando Alonso-Fernandez, and Cristofer Englund",
+      "year": "2021",
+      "title": "A dataset for multi-sensor drone detection",
+      "venue": "Data in Brief 39",
+      "pages": "p. 107521",
+      "issn": "2352-3409",
+      "doi": "10.1016/j.dib.2021.107521",
+      "url": "https://www.sciencedirect.com/science/article/pii/S2352340921007976",
+      "cited_on_slides": [
+        11
+      ]
+    },
+    {
+      "id": 20,
+      "key": "Utebayeva, Ilipbayeva & Matson, 2023",
+      "authors": "Utebayeva, D., L. Ilipbayeva, and E.T. Matson",
+      "year": "2023",
+      "title": "Practical study of recurrent neural networks for efficient real-time drone sound detection: A review",
+      "venue": "Drones 7.1",
+      "pages": "p. 26",
+      "doi": "10.3390/drones7010026",
+      "cited_on_slides": [
+        3
+      ]
+    },
+    {
+      "id": 21,
+      "key": "Wan et al., 2024",
+      "authors": "Wan, Yiyao et al.",
+      "year": "2024",
+      "title": "Vision-Radar Fusion-Based Dynamic Sparse Intrusion UAV Detection for Low-Air Security",
+      "venue": "2024 16th International Conference on Wireless Communications and Signal Processing (WCSP)",
+      "pages": "pp. 560–565",
+      "doi": "10.1109/WCSP62071.2024.10827393",
+      "cited_on_slides": [
+        3
+      ]
+    },
+    {
+      "id": 22,
+      "key": "G. Wang et al., 2025",
+      "authors": "Wang, Guorui et al.",
+      "year": "2025",
+      "title": "RTM-UAVDet: A Real-Time Multimodal UAV Detector",
+      "venue": "IEEE Transactions on Aerospace and Electronic Systems 61.1",
+      "pages": "pp. 473–489",
+      "doi": "10.1109/TAES.2024.3446460",
+      "cited_on_slides": [
+        9
+      ]
+    },
+    {
+      "id": 23,
+      "key": "P. Wang et al., 2021",
+      "authors": "Wang, Ping et al.",
+      "year": "2021",
+      "title": "Progress and Prospects of Anti-drone Radar Detection Technology",
+      "venue": "2021 CIE International Conference on Radar (Radar)",
+      "pages": "pp. 2331–2334",
+      "doi": "10.1109/Radar53847.2021.10028275",
+      "cited_on_slides": [
+        4
+      ]
+    },
+    {
+      "id": 24,
+      "key": "Yuan et al., 2024",
+      "authors": "Yuan, Shenghai et al.",
+      "year": "2024",
+      "title": "MMAUD: A Comprehensive Multi-Modal Anti-UAV Dataset for Modern Miniature Drone Threats",
+      "venue": "2024 IEEE International Conference on Robotics and Automation (ICRA)",
+      "pages": "pp. 2745–2751",
+      "doi": "10.1109/ICRA57147.2024.10610957",
+      "cited_on_slides": [
+        8
+      ]
+    }
+  ]
+}
